@@ -28,7 +28,7 @@
           <h1>The world is<br><em>worth remembering.</em></h1>
           <p>Explore places. Discover the stories behind them.<br>Keep your own moments in the world they belong to.</p>
         </div>
-        <div class="wg-auth-flightline" aria-hidden="true"><div class="wg-auth-flightline-mark"></div><span>WORLD ATLAS / CINEMATIC JOURNEY</span></div>
+        <div class="wg-auth-flightline" aria-hidden="true"><div class="wg-auth-flightline-mark"></div><span>EVERY PLACE HAS A STORY</span></div>
       </section>
       <section class="wg-auth-panel" aria-label="Worlds Gallery account access">
         <header class="wg-auth-panel-header"><span>WORLD ACCESS <span aria-hidden="true">/</span> 01</span><span class="wg-auth-secure"><span aria-hidden="true">●</span> PERSONAL SPACE</span></header>
@@ -76,7 +76,7 @@
           <p>No account needed to explore. My Album, photo posting, and private profiles require sign-in.</p>
         </div>
         <p id="wgAuthStatus" class="wg-auth-status" role="status" aria-live="polite"></p>
-        <div class="wg-auth-panel-footer"><span><span class="wg-auth-lock" aria-hidden="true">◈</span> SECURED WITH SUPABASE AUTH</span><span>PRIVATE BY DEFAULT</span></div>
+        
       </section>
     </div>`;
   document.body.appendChild(gate);
@@ -377,7 +377,7 @@
   }
   if (!window.supabase?.createClient) {
     // WG_AUTH_CDN_FAILURE_GUARD_V216
-    const message = 'Login service unavailable. Supabase could not load from either CDN. Check your network connection and refresh.';
+    const message = 'Sign-in is temporarily unavailable. Check your internet connection and refresh this page.';
 
     ['wgSignInForm', 'wgSignUpForm', 'wgSetupForm'].forEach(id => {
       byId(id)?.addEventListener('submit', event => {
@@ -396,7 +396,11 @@
   const authNetworkError = error => /failed to fetch|networkerror|network request failed|load failed/i.test(String(error?.message || ''));
   const authErrorText = error => authNetworkError(error)
     ? 'Could not reach the login service. Check your internet connection, browser shields or blockers, then try again. Your account has not been changed.'
-    : String(error?.message || 'Could not sign in.');
+    : /invalid login credentials|invalid credentials|incorrect password/i.test(String(error?.message||'')) ? 'Incorrect email or password.'
+    : /email not confirmed|email not verified/i.test(String(error?.message||'')) ? 'Please confirm your email. Check your inbox and spam folder.'
+    : /rate limit|too many requests/i.test(String(error?.message||'')) ? 'Too many attempts. Please try again later.'
+    : /session|expired|jwt|refresh token/i.test(String(error?.message||'')) ? 'Your session has expired. Please sign in again.'
+    : 'Could not complete the request. Please try again or contact support.';
   async function wgResilientFetch(input, options) {
     const nativeFetch = window.fetch.bind(window);
     const address = String(typeof input === 'string' ? input : input?.url || input || '');
@@ -542,7 +546,7 @@
       setMode('signin');
       if(result.data.session){
         await db.auth.signOut();
-        status('Account created. Email confirmation appears disabled in Supabase settings. Enable it before launch. Sign in only after confirming your address.','notice');
+        status('Your account was created, but email confirmation is not available right now. Please contact support before continuing.','notice');
       } else {
         status('If this email is eligible for a new account, a confirmation email will arrive. Check Inbox and Spam. If you already registered, use Sign In or password recovery.','success');
       }
@@ -570,7 +574,7 @@
       window.WorldsGalleryViewState?.clear?.();
       try { sessionStorage.setItem('wg-auth-after-logout', 'signin');sessionStorage.setItem('wg-auth-mode','signin'); } catch {}
       location.replace(location.pathname);
-    } catch (err) {alert('Sign out failed: ' + (err.message || 'Unknown error')); logout.disabled = false;}
+    } catch (err) {alert('Could not sign out. Please check your connection and try again.'); logout.disabled = false;}
   });
   db.auth.onAuthStateChange(event => {
     if (event === 'SIGNED_OUT' && document.documentElement.classList.contains('wg-auth-ok')) {
@@ -586,7 +590,7 @@
     try {
       const {data,error} = await db.auth.getUser();
       if (data?.user) await enter(data.user);
-      else {status(error && error.name !== 'AuthSessionMissingError' ? 'Could not verify session: ' + error.message : 'Create an account to begin, or sign in if you already have one.');document.dispatchEvent(new Event('wg:guest-ready'));document.documentElement.classList.remove('wg-refresh-restore');}
+      else {status(error && error.name !== 'AuthSessionMissingError' ? 'Could not verify your session. Please refresh and sign in again.' : 'Create an account to begin, or sign in if you already have one.');document.dispatchEvent(new Event('wg:guest-ready'));document.documentElement.classList.remove('wg-refresh-restore');}
     } catch (err) {status('Could not verify your session: ' + authErrorText(err), 'error');document.documentElement.classList.remove('wg-refresh-restore');}
   })();
 })();
