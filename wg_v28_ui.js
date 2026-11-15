@@ -152,7 +152,7 @@ async function avatarCropWebp(canvas) {
     if(avatarNetworkError(error))return 'Could not reach the profile service. Your change was not confirmed. Check your internet connection, then try Confirm again.';
     if(/constraint|check violation/i.test(raw))return 'The profile rejected these avatar settings. Please choose another design or try again.';
     if(/401|403|jwt|unauthorized|session/i.test(raw))return 'Your session may have expired. Sign in again and retry.';
-    return raw;
+    return 'Could not update your profile picture. Please try again.';
   };
   async function avatarSafeRequest(action, expectedUid, mayRetry=true){
     for(let attempt=0;attempt<(mayRetry?2:1);attempt++){
