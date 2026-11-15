@@ -241,7 +241,7 @@
           <label>Username <input name="username" value="${esc(a.username||'')}" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" autocomplete="username" required><small>3–24 characters · A–Z, 0–9, _</small></label>
           <label>Display name <input name="display_name" value="${esc(a.display_name||'')}" maxlength="70" required><small>Up to 70 characters</small></label>
         </div>
-        <label>Email (account address)<input name="account_email" value="${esc(user.email||'')}" type="email" autocomplete="email" maxlength="254" required><small>Changing your email requires verification through Supabase Auth.</small></label>
+        <label>Email (account address)<input name="account_email" value="${esc(user.email||'')}" type="email" autocomplete="email" maxlength="254" required><small>For your security, email changes must be verified.</small></label>
         <label>My home country <input type="hidden" id="wgAcCountryCode" name="home_country_code" value="${esc(a.home_country_code||'')}"><button class="wg-ac-country-picker" id="wgAcCountryPicker" type="button" aria-expanded="false" aria-controls="wgAcCountryList"><span>${esc(countryName(a.home_country_code))}</span>${icon('arrow',15)}</button><div id="wgAcCountryList" class="wg-ac-country-popup" hidden></div></label>
         <div class="wg-ac-two"><label>Region / state <input name="home_region" value="${esc(a.home_region||'')}" maxlength="100"></label><label>Province <input name="home_province" value="${esc(a.home_province||'')}" maxlength="100"></label></div>
         <label>City / municipality <input name="home_city" value="${esc(a.home_city||'')}" maxlength="100"></label>
@@ -269,7 +269,7 @@
       const email=String(values.get('account_email')||'').trim().toLowerCase();
       if(email && email!==String(user.email||'').toLowerCase()){
         const changed=await api().auth.updateUser({email},{emailRedirectTo:location.origin+location.pathname});
-        if(changed.error){flash('Profile saved, but the email-change request failed: '+changed.error.message,false);return;}
+        if(changed.error){flash('Profile saved, but the email-change request could not be sent. Please try again.',false);return;}
         flash('Profile saved. Check your current and new inboxes for email-change verification. Your new address is not active until verified.');
       }else flash('Profile saved. Your new home country applies on your next sign-in.');
     });
@@ -370,7 +370,7 @@
       const pref={user_id:user.id,reduce_motion:d.has('reduce_motion')};
       const [p,c]=await Promise.all([api().from('wg_privacy_settings').upsert(privacy,{onConflict:'user_id'}),api().from('wg_content_preferences').upsert(pref,{onConflict:'user_id'})]);
       loading=false;form.querySelector('[type=submit]').disabled=false;
-      if(p.error||c.error){flash((p.error||c.error).message||'Could not save settings.',false);return;}
+      if(p.error||c.error){flash('Could not save settings. Please try again.',false);return;}
       document.documentElement.classList.toggle('wg-reduce-motion',pref.reduce_motion);
       window.WorldsGalleryLocale?.set?.(String(d.get('wg_interface_language')||'en'));
       flash('Your settings have been saved privately.');
@@ -448,7 +448,7 @@
           saved=true;
         }else{
           const result=await api().from('wg_support_tickets').insert({user_id:user.id,source:'member',concern_type:type,details:body,submitter_email:user.email||null}).select('id,created_at').single();
-          if(result.error){flash('Support request could not be submitted: '+result.error.message,false);return;}
+          if(result.error){flash('Could not send your message. Please check your connection and try again.',false);return;}
           saved=true;realTime=Date.parse(result.data.created_at)||Date.now();
           Promise.resolve().then(()=>api().functions.invoke('wg-notify-support',{body:{ticket_id:result.data.id}})).then(notice=>{if(notice.error||!notice.data?.email_sent)console.info('Ticket saved, email notification pending.');}).catch(()=>console.info('Ticket saved, email notification pending.'));
         }
