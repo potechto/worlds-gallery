@@ -32,7 +32,7 @@ const CLOUD_URL_REFRESH_AFTER_MS=45*60*1000; // signed links last 60 minutes
 const cloudClient=()=>window.WorldsGalleryAuth?.getClient?.();
 const CLOUD_BUCKET='wg-private-photos';
 const cloudReady=()=>Boolean(currentOwner() && cloudClient());
-function cloudError(error){return error?.message || 'Cloud request failed';}
+function cloudError(error){const raw=String(error?.message||'');if(/network|failed to fetch|timeout|load failed/i.test(raw))return 'Check your connection and try again.';if(/session|expired|jwt|unauthorized|permission|401|403/i.test(raw))return 'Please sign in again and retry.';if(/size|too large|payload/i.test(raw))return 'Try a smaller photo and save again.';return 'Please try again, or contact support if the problem continues.';}
 // WG_V2231_POST_ACTIONS_BEGIN - owner-only controls. Hiding is already enforced by private RLS.
 function ownerPostMenu(story){
  if(!story?.cloud || story.status!=='draft' || !currentOwner() || story.owner_id!==currentOwner())return '';
@@ -60,7 +60,7 @@ async function fetchCloudStories(){
   client.from('wg_story_photos').select('story_id,storage_path,position').eq('user_id',uid).order('position')
  ]);
  if(revision!==cloudRevision||uid!==currentOwner())return;
- if(storyResult.error||photoResult.error){notify('Cloud drafts unavailable: '+cloudError(storyResult.error||photoResult.error));return;}
+ if(storyResult.error||photoResult.error){notify('Could not load your stories. '+cloudError(storyResult.error||photoResult.error));return;}
  const photosByStory=new Map();
  for(const row of photoResult.data||[]){const a=photosByStory.get(row.story_id)||[];a.push(row);photosByStory.set(row.story_id,a);}
  const next=[];
@@ -78,7 +78,7 @@ async function fetchCloudStories(){
  if(revision!==cloudRevision||uid!==currentOwner())return;
  cloudUser=uid;cloudStories=next;cloudSignedAt=Date.now();renderGallery();
  }catch(err){
-  if(revision===cloudRevision&&uid===currentOwner())notify('Cloud drafts unavailable: '+cloudError(err));
+  if(revision===cloudRevision&&uid===currentOwner())notify('Could not load your stories. '+cloudError(err));
  }
 }
 // Refresh expiring private photo links while leaving story text, filters, and narration intact.
@@ -363,7 +363,7 @@ async function submitUpload(e){e.preventDefault();const invalid=validateUpload()
  const submit=$('submitStory');submit.disabled=true;submit.textContent='Posting privately…';msg.classList.remove('ok');msg.textContent='';
  const ownerId=currentOwner();if(!ownerId){msg.textContent='Please sign in again before posting.';submit.disabled=false;submit.textContent='Post';return;}
  try{await saveCloudDraft();$('uploadDialog').close();resetFilters();await fetchCloudStories();state.mineOnly=true;$('mineOnly').checked=true;$('sortFilter').value='mine';renderGallery();notify('Posted privately under My Posts. Only you can see it.');$('stories').scrollIntoView({behavior:'smooth',block:'start'})}
- catch(err){msg.classList.remove('ok');msg.textContent='Could not post privately: '+cloudError(err)}
+ catch(err){msg.classList.remove('ok');msg.textContent='Could not save your private story. '+cloudError(err)}
  finally{submit.disabled=false;submit.textContent='Post'}
 }
 function stopSpeech(){speechToken++;speechRunning=false;speechParts=[];speechIndex=0;if('speechSynthesis' in window){window.speechSynthesis.cancel()}updateSpeechUi()}
